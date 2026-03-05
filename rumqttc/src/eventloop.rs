@@ -432,9 +432,6 @@ async fn network_connect(
         #[cfg(feature = "websocket")]
         Transport::Ws => {
             let mut request = options.broker_addr.as_str().into_client_request()?;
-            request
-                .headers_mut()
-                .insert("Sec-WebSocket-Protocol", "mqtt".parse().unwrap());
 
             if let Some(request_modifier) = options.request_modifier() {
                 request = request_modifier(request).await;
@@ -453,9 +450,6 @@ async fn network_connect(
         #[cfg(all(feature = "use-rustls-no-provider", feature = "websocket"))]
         Transport::Wss(tls_config) => {
             let mut request = options.broker_addr.as_str().into_client_request()?;
-            request
-                .headers_mut()
-                .insert("Sec-WebSocket-Protocol", "mqtt".parse().unwrap());
 
             if let Some(request_modifier) = options.request_modifier() {
                 request = request_modifier(request).await;
