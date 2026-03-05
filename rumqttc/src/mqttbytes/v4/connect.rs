@@ -41,7 +41,12 @@ impl Connect {
     }
 
     fn len(&self) -> usize {
-        let mut len = 2 + "MQTT".len() // protocol name
+        let protocol_name_len = match self.protocol {
+            Protocol::V3 => "MQIsdp".len(),
+            Protocol::V4 | Protocol::V5 => "MQTT".len(),
+        };
+
+        let mut len = 2 + protocol_name_len // protocol name
                               + 1            // protocol version
                               + 1            // connect flags
                               + 2; // keep alive
@@ -68,13 +73,11 @@ impl Connect {
         // Variable header
         let protocol_name = read_mqtt_string(&mut bytes)?;
         let protocol_level = read_u8(&mut bytes)?;
-        if protocol_name != "MQTT" {
-            return Err(Error::InvalidProtocol);
-        }
-
         let protocol = match protocol_level {
-            4 => Protocol::V4,
-            5 => Protocol::V5,
+            3 if protocol_name == "MQIsdp" => Protocol::V3,
+            4 if protocol_name == "MQTT" => Protocol::V4,
+            5 if protocol_name == "MQTT" => Protocol::V5,
+            3 | 4 | 5 => return Err(Error::InvalidProtocol),
             num => return Err(Error::InvalidProtocolLevel(num)),
         };
 
@@ -102,14 +105,15 @@ impl Connect {
         let len = self.len();
         buffer.put_u8(0b0001_0000);
         let count = write_remaining_length(buffer, len)?;
-        write_mqtt_string(buffer, "MQTT");
+        let (protocol_name, protocol_level) = match self.protocol {
+            Protocol::V3 => ("MQIsdp", 0x03),
+            Protocol::V4 => ("MQTT", 0x04),
+            Protocol::V5 => ("MQTT", 0x05),
+        };
+        write_mqtt_string(buffer, protocol_name);
+        buffer.put_u8(protocol_level);
 
-        match self.protocol {
-            Protocol::V4 => buffer.put_u8(0x04),
-            Protocol::V5 => buffer.put_u8(0x05),
-        }
-
-        let flags_index = 1 + count + 2 + 4 + 1;
+        let flags_index = 1 + count + 2 + protocol_name.len() + 1;
 
         let mut connect_flags = 0;
         if self.clean_session {

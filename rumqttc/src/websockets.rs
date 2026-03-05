@@ -23,11 +23,12 @@ pub enum ValidationError {
 pub(crate) fn validate_response_headers(
     response: Response<Option<Vec<u8>>>,
 ) -> Result<(), ValidationError> {
-    let subprotocol = response
-        .headers()
-        .get("Sec-WebSocket-Protocol")
-        .ok_or(ValidationError::SubprotocolHeaderMissing)?
-        .to_str()?;
+    let Some(subprotocol) = response.headers().get("Sec-WebSocket-Protocol") else {
+        // Some brokers (for example Facebook edge-chat) accept MQTT websocket
+        // connections but omit this response header.
+        return Ok(());
+    };
+    let subprotocol = subprotocol.to_str()?;
 
     // Server must respond with Sec-WebSocket-Protocol header value of "mqtt"
     // https://http.dev/ws#sec-websocket-protocol

@@ -487,6 +487,7 @@ async fn mqtt_connect(
     network: &mut Network,
 ) -> Result<ConnAck, ConnectionError> {
     let mut connect = Connect::new(options.client_id());
+    connect.protocol = crate::mqttbytes::Protocol::V3;
     connect.keep_alive = options.keep_alive().as_secs() as u16;
     connect.clean_session = options.clean_session();
     connect.last_will = options.last_will();
